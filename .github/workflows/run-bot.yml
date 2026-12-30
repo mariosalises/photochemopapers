@@ -42,6 +42,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add posted.dat
+          if [ -f papers.json ]; then git add papers.json; fi
 
           if git diff --cached --quiet; then
             echo "No posted.dat changes to commit"

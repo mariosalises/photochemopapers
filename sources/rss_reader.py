@@ -18,6 +18,8 @@ class RSSReader:
         for feed_url in self.feeds:
             try:
                 parsed_feed = feedparser.parse(feed_url)
+                for entry in parsed_feed.entries:
+                    entry["feed_title"] = parsed_feed.feed.get("title", "")
                 all_entries.extend(parsed_feed.entries)
             except Exception as e:
                 print(f"Error reading feed {feed_url}: {e}")

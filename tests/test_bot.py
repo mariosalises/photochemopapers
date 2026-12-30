@@ -11,6 +11,8 @@ from filters.keyword_filter import KeywordFilter
 from filters.scoring import RuleBasedScorer
 from filters.text import ANY_METAL, compile_term
 from outputs.console import ConsolePublisher
+from sources.journal import journal_name
+from storage.archive import Archive
 from storage.deduplicator import Deduplicator
 
 with open("config.yml") as f:
@@ -83,6 +85,7 @@ def bot(tmp_path, monkeypatch):
         publishers = [ConsolePublisher()] + ([channel] if channel else [])
         monkeypatch.setattr(papersbot, "build_publishers", lambda *_: publishers)
         monkeypatch.setattr(papersbot, "Deduplicator", lambda: Deduplicator(str(tmp_path / "posted.dat")))
+        monkeypatch.setattr(papersbot, "Archive", lambda: Archive(str(tmp_path / "papers.json")))
         monkeypatch.setattr(papersbot.time, "sleep", lambda _: None)
         made = papersbot.PapersBot(**{"dry_run": False, **options})
         made.reader = SimpleNamespace(get_entries=lambda: entries)
@@ -129,3 +132,29 @@ def test_digest_takes_what_was_sent_lately(tmp_path):
     assert store.is_posted("old") and not store.is_posted("never")
     assert telegram_digest.posted_recently(messages, store, "daily", now) == [{"entry_id": "a"}]
     assert telegram_digest.posted_recently(messages, store, "weekly", now) == [{"entry_id": "a"}, {"entry_id": "b"}]
+
+
+def test_what_is_sent_is_left_in_the_archive(bot, tmp_path):
+    archive = Archive(str(tmp_path / "papers.json"))
+    old = datetime.now(timezone.utc) - timedelta(days=200)
+    archive.add({"entry_id": "old", "title": "Old", "link": "https://example.com/old"}, old)
+    bot(Channel(works=False), [entry(1)]).run()
+    assert [p["id"] for p in archive.load()] == ["old"]  # not sent: not there
+    bot(Channel(), [entry(1, "PDT of cancer", feed_title="ACS Nano: Latest Articles (ACS Publications)")]).run()
+    [paper] = archive.load()
+    assert paper["title"] == "PDT of cancer" and paper["journal"] == "ACS Nano" and paper["score"] > 0
+    assert {"phototherapy", "cancer"} <= set(paper["topics"]) and datetime.fromisoformat(paper["sent_at"])
+    bot(None, [entry(2)], dry_run=True).run()
+    assert len(archive.load()) == 1
+
+
+@pytest.mark.parametrize("data, name", [
+    ({"prism_publicationname": "Chemical Science", "feed_title": "RSC"}, "Chemical Science"),
+    ({"summary": "<p>Publication date: 1 March 2027</p><p><b>Source:</b> Coordination Chemistry Reviews, Volume 5</p>"}, "Coordination Chemistry Reviews"),
+    ({"feed_title": "Wiley: Angewandte Chemie International Edition: Table of Contents"}, "Angewandte Chemie International Edition"),
+    ({"feed_title": "ScienceDirect Publication: Dyes and Pigments"}, "Dyes and Pigments"),
+    ({"link": "https://arxiv.org/abs/2612.1", "feed_title": "physics updates"}, "arXiv"),
+    ({}, ""),
+])
+def test_journal(data, name):
+    assert journal_name(data) == name

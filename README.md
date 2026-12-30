@@ -67,6 +67,10 @@ Currently supported or prepared outputs include:
 - Email/newsletter (planned or partial)
 - Other channels can be added through the output/publisher architecture
 
+## Data
+
+`papers.json` has the papers sent in the last 120 days (title, journal, link, topics, score and when they were sent), one per line, for other programs to read. The bot updates it in each run.
+
 ## Automation
 
 The bot is designed to run automatically through GitHub Actions, so it does not depend on a local computer being switched on.

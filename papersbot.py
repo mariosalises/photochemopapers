@@ -12,9 +12,11 @@ import time
 from datetime import datetime, timezone
 import yaml
 
+from sources.journal import journal_name
 from sources.rss_reader import RSSReader
 from filters.keyword_filter import KeywordFilter
 from filters.scoring import DEFAULT_SCORING_CONFIG, RuleBasedScorer
+from storage.archive import Archive
 from storage.deduplicator import Deduplicator
 from outputs.console import ConsolePublisher
 from outputs.factory import build_publishers
@@ -70,6 +72,7 @@ class PapersBot:
         self.filter = KeywordFilter(self.config.get("keywords", []))
         self.scorer = RuleBasedScorer(self.scoring_config)
         self.deduplicator = Deduplicator()
+        self.archive = Archive()
 
         # Initialize publishers
         active_outputs = outputs or self.config.get("outputs", ["console"])
@@ -102,6 +105,7 @@ class PapersBot:
             published = self._publish(message)
             if published and not (self.dry_run or self.test_telegram or self.test_bluesky):  # Tests leave no trace
                 self.deduplicator.mark_posted(message["entry_id"])
+                self.archive.add(message)
             if published:
                 n_published += 1
                 if self.throttle > 0 and n_published >= self.throttle:
@@ -148,6 +152,7 @@ class PapersBot:
         return {
             "title": title,
             "source": source,
+            "journal": journal_name(entry),
             "summary": summary,
             "tags": tags,
             "link": link,
