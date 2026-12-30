@@ -4,7 +4,7 @@
 # Rule-based scoring for paper relevance
 #
 
-import re
+from filters.text import clean, compile_term, entry_text
 
 
 DEFAULT_SCORING_CONFIG = {
@@ -139,7 +139,6 @@ DEFAULT_SCORING_CONFIG = {
             "weight": -2,
             "terms": [
                 "surface",
-                "surfaces",
                 "surface chemistry",
                 "surface modification",
                 "surface functionalization",
@@ -154,7 +153,6 @@ DEFAULT_SCORING_CONFIG = {
             ],
             "label_map": {
                 "surface": "surface",
-                "surfaces": "surfaces",
                 "surface chemistry": "surface chemistry",
                 "surface modification": "surface modification",
                 "surface functionalization": "surface functionalization",
@@ -217,7 +215,7 @@ class RuleBasedScorer:
         self.groups = self._compile_groups(self.config.get("groups", []))
 
     def _compile_direct_exclusions(self, terms):
-        return [self._compile_term(term) for term in terms]
+        return [compile_term(term) for term in terms]
 
     def _compile_contexts(self, contexts):
         compiled = {}
@@ -228,7 +226,7 @@ class RuleBasedScorer:
                 continue
             compiled[name] = {
                 "name": name,
-                "regexes": [self._compile_term(term) for term in terms],
+                "regexes": [compile_term(term) for term in terms],
             }
         return compiled
 
@@ -242,29 +240,19 @@ class RuleBasedScorer:
                 {
                     "name": group.get("name", "unnamed"),
                     "weight": group.get("weight", 0),
-                    "regexes": {term: self._compile_term(term) for term in terms},
+                    "regexes": {term: compile_term(term) for term in terms},
                     "label_map": group.get("label_map", {}),
                     "requires_absence_of": group.get("requires_absence_of", []),
                 }
             )
         return compiled
 
-    def _compile_term(self, term):
-        escaped = re.escape(term)
-        pattern = r"\b" + escaped.replace(r"\ ", r"\s+") + r"\b"
-        return re.compile(pattern, re.IGNORECASE)
-
-    def _entry_text(self, entry):
-        title = getattr(entry, "title", "") or ""
-        summary = entry.get("summary", "") or ""
-        return f"{title} {summary}"
-
     def is_directly_excluded(self, entry):
-        title = getattr(entry, "title", "") or ""
+        title = clean(entry.get("title", ""))
         return any(regex.search(title) for regex in self.direct_exclusion_regexes)
 
     def score_entry(self, entry):
-        text = self._entry_text(entry)
+        text = entry_text(entry)
         active_contexts = self._detect_contexts(text)
         reasons = []
         matched_terms = []
@@ -292,6 +280,19 @@ class RuleBasedScorer:
             "contexts": sorted(active_contexts),
             "excluded": self.is_directly_excluded(entry),
         }
+
+    def is_relevant(self, scored):
+        """Whether a scored paper is on topic, by the rules under scoring/publish_if in config.yml.
+
+        It needs the minimum score and all the contexts of at least one of the combinations.
+        Without rules, everything that passes the keyword filter is."""
+        rules = self.config.get("publish_if")
+        if not rules:
+            return True
+        contexts = set(scored["contexts"])
+        return scored["score"] >= rules.get("min_score", 0) and any(
+            contexts.issuperset(combination) for combination in rules.get("any_of", [[]])
+        )
 
     def _detect_contexts(self, text):
         active = set()

@@ -5,7 +5,14 @@
 # Configurable keyword-based filtering
 #
 
-import re
+from filters.text import compile_term, entry_text
+
+# Short names shown for some keywords
+TAGS = {
+    "ruthenium": "Ru", "iridium": "Ir", "osmium": "Os", "platinum": "Pt", "rhenium": "Re",
+    "photodynamic": "PDT", "photoactivated": "PACT", "photosensitizer": "PS", "photosensitiser": "PS",
+    "singlet oxygen": "¹O₂", "reactive oxygen species": "ROS",
+}
 
 
 class KeywordFilter:
@@ -18,33 +25,17 @@ class KeywordFilter:
                     self.keywords.extend(terms)
         elif isinstance(keywords_config, list):
             self.keywords = keywords_config
-
-        # Compile regex (case-insensitive, word boundaries for precision)
-        pattern = r'\b(?:' + '|'.join(re.escape(kw) for kw in self.keywords) + r')\b'
-        self.regex = re.compile(pattern, re.IGNORECASE)
+        self.regexes = {keyword: compile_term(keyword) for keyword in self.keywords}
 
     def matches(self, entry):
         """Check if entry matches any keyword in title or summary."""
         if "title" not in entry:
             return False
-        if self.regex.search(entry.title):
-            return True
-        if "summary" in entry and self.regex.search(entry.summary):
-            return True
-        return False
+        text = entry_text(entry)
+        return any(regex.search(text) for regex in self.regexes.values())
 
     def get_tags(self, entry):
         """Extract matching tags from entry."""
-        tags = []
-        text = (entry.title or "") + " " + (entry.get("summary", "") or "")
-        for kw in self.keywords:
-            if re.search(r'\b' + re.escape(kw) + r'\b', text, re.IGNORECASE):
-                # Shorten tags: e.g., ruthenium -> Ru, photodynamic -> PDT
-                tag_map = {
-                    'ruthenium': 'Ru', 'iridium': 'Ir', 'osmium': 'Os',
-                    'platinum': 'Pt', 'rhenium': 'Re', 'photodynamic': 'PDT',
-                    'photoactivated': 'PACT', 'photosensitizer': 'PS',
-                    'singlet oxygen': '¹O₂', 'ROS': 'ROS'
-                }
-                tags.append(tag_map.get(kw.lower(), kw[:3].upper()))
-        return list(set(tags))  # Unique tags
+        text = entry_text(entry)
+        found = [keyword for keyword, regex in self.regexes.items() if regex.search(text)]
+        return sorted({TAGS.get(keyword.lower(), keyword) for keyword in found})

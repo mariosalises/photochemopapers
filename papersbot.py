@@ -16,6 +16,7 @@ from sources.rss_reader import RSSReader
 from filters.keyword_filter import KeywordFilter
 from filters.scoring import DEFAULT_SCORING_CONFIG, RuleBasedScorer
 from storage.deduplicator import Deduplicator
+from outputs.console import ConsolePublisher
 from outputs.factory import build_publishers
 
 
@@ -84,16 +85,22 @@ class PapersBot:
         if self.shuffle_feeds:
             random.shuffle(self.feeds)
 
+        if not self.dry_run and active_outputs != ["console"] and all(
+            isinstance(p, ConsolePublisher) for p in self.publishers
+        ):
+            sys.exit("No output could be started, so nothing would be published. See the errors above.")
+
         print(f"PapersBot initialized. Feeds: {len(self.feeds)}, Outputs: {[type(p).__name__ for p in self.publishers]}")
 
     def run(self):
-        messages = self.get_candidate_messages(exclude_posted=True)
+        # Best first: if there are more than "throttle", the rest wait for the next run
+        messages = self.sort_messages_by_score(self.get_candidate_messages(exclude_posted=True))
         n_seen = len(messages)
         n_published = 0
 
         for message in messages:
             published = self._publish(message)
-            if published and not self.test_telegram and not self.test_bluesky:  # Don't mark as posted in test mode
+            if published and not (self.dry_run or self.test_telegram or self.test_bluesky):  # Tests leave no trace
                 self.deduplicator.mark_posted(message["entry_id"])
             if published:
                 n_published += 1
@@ -113,7 +120,7 @@ class PapersBot:
                 continue
             if self.scorer.is_directly_excluded(entry):
                 continue
-            if self._is_blacklisted(entry.title):
+            if self._is_blacklisted(entry.get("link", "")) or self._is_blacklisted(entry.get("id", "")):
                 continue
 
             entry_id = entry.id if "id" in entry else entry.link
@@ -123,14 +130,16 @@ class PapersBot:
                 continue
 
             seen_entry_ids.add(entry_id)
-            messages.append(self._build_message(entry))
+            message = self._build_message(entry)
+            if self.scorer.is_relevant({"score": message["score"], "contexts": message["score_contexts"]}):
+                messages.append(message)
 
         return messages
 
     def _build_message(self, entry):
         entry_id = entry.id if "id" in entry else entry.link
         title = clean_text(entry.title)
-        link = entry.id if entry.id.startswith("http") else entry.link
+        link = entry_id if entry_id.startswith("http") else entry.link
         summary = clean_text(entry.get("summary", ""))[:200] if "summary" in entry else ""
         source = getattr(entry, 'source', {}).get('title', '') if hasattr(entry, 'source') else ''
         tags = self.filter.get_tags(entry)
@@ -149,17 +158,18 @@ class PapersBot:
             "score_contexts": score_data["contexts"],
         }
 
-    def _is_blacklisted(self, title):
-        if not title:
-            return False  # Safe if no title
-        return any(pattern.search(title) for pattern in self.blacklist)
+    def _is_blacklisted(self, url):
+        return any(pattern.search(url) for pattern in self.blacklist)
 
     def _publish(self, message):
+        """Send it everywhere. True if it has reached somebody: printing it does not count, unless
+        there is nothing else, so a paper that Telegram rejects is tried again in the next run."""
         delivered = False
+        only_console = all(isinstance(p, ConsolePublisher) for p in self.publishers)
         for publisher in self.publishers:
             try:
                 publisher.publish(message)
-                delivered = True
+                delivered = delivered or only_console or not isinstance(publisher, ConsolePublisher)
             except Exception as exc:
                 print(f"Publisher {type(publisher).__name__} failed: {exc}")
         return delivered

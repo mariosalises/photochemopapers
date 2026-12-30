@@ -5,18 +5,15 @@
 #
 
 import argparse
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
 
 from outputs.telegram import TelegramPublisher
 from papersbot import PapersBot
 
 
-MADRID_TZ = ZoneInfo("Europe/Madrid")
 DIGEST_CONFIG = {
     "weekly": {
         "title": "🧪 Top papers de la semana",
-        "weekday": 3,
         "lookback_days": 7,
         "default_top_n": 10,
         "config_key": "weekly_digest",
@@ -24,7 +21,6 @@ DIGEST_CONFIG = {
     },
     "daily": {
         "title": "🧪 Papers destacados del día",
-        "weekday": None,
         "lookback_days": 1,
         "default_top_n": 5,
         "config_key": "daily_digest",
@@ -33,35 +29,13 @@ DIGEST_CONFIG = {
 }
 
 
-def should_send_now(cadence, now=None):
-    now = now or datetime.now(MADRID_TZ)
-    config = DIGEST_CONFIG[cadence]
-    if config["weekday"] is not None and now.weekday() != config["weekday"]:
-        return False
-    return now.hour == 20
+def posted_recently(messages, deduplicator, cadence, now=None):
+    """Papers the bot has sent during the last day or week.
 
-
-def parse_message_datetime(message):
-    published_at = message.get("published_at")
-    if not published_at:
-        return None
-    try:
-        return datetime.fromisoformat(published_at)
-    except ValueError:
-        return None
-
-
-def filter_recent_messages(messages, cadence, now=None):
-    now = now or datetime.now(MADRID_TZ)
-    threshold = now.astimezone(ZoneInfo("UTC")) - timedelta(days=DIGEST_CONFIG[cadence]["lookback_days"])
-    recent = []
-
-    for message in messages:
-        message_dt = parse_message_datetime(message)
-        if message_dt is None or message_dt >= threshold:
-            recent.append(message)
-
-    return recent
+    It goes by when they were sent and not by their date, which many journals do not give."""
+    now = now or datetime.now(timezone.utc)
+    threshold = now - timedelta(days=DIGEST_CONFIG[cadence]["lookback_days"])
+    return [message for message in messages if deduplicator.posted_since(message["entry_id"], threshold)]
 
 
 def build_digest_text(messages, top_n, cadence):
@@ -89,12 +63,7 @@ def build_digest_text(messages, top_n, cadence):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cadence", choices=sorted(DIGEST_CONFIG.keys()), required=True)
-    parser.add_argument("--force", action="store_true", help="Send digest regardless of current Europe/Madrid time")
     args = parser.parse_args()
-
-    if not args.force and not should_send_now(args.cadence):
-        print(f"Skipping {args.cadence} digest because it is not the configured send time in Europe/Madrid.")
-        return
 
     bot = PapersBot(dry_run=True)
     config = bot.config
@@ -105,7 +74,7 @@ def main():
     pin_weekly_summary = telegram_config.get("pin_weekly_summary", False)
 
     messages = bot.get_candidate_messages(exclude_posted=False)
-    recent_messages = filter_recent_messages(messages, args.cadence)
+    recent_messages = posted_recently(messages, bot.deduplicator, args.cadence)
     ranked_messages = bot.sort_messages_by_score(recent_messages)[:top_n]
 
     if not ranked_messages:

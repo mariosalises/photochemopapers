@@ -14,7 +14,7 @@ PhotoChemoPapers is primarily focused on:
 - Photoactive coordination compounds
 - Related photochemical and bioinorganic approaches
 
-The filtering is intentionally broad enough to avoid missing relevant literature, so some off-topic papers may occasionally appear.
+A single keyword is not enough: a paper also needs a minimum score and one of the combinations of topics under `publish_if` in `config.yml` (for example, a metal complex **and** cancer). Edit them there to make the bot stricter or broader.
 
 ## Features
 
@@ -32,7 +32,9 @@ The filtering is intentionally broad enough to avoid missing relevant literature
 1. The bot reads RSS feeds from configured sources.
 2. Papers are filtered using chemistry- and therapy-related keywords.
 3. A rule-based scoring layer prioritizes papers according to positive and negative signals.
-4. Selected papers are formatted and sent to the enabled outputs.
+4. Papers below the minimum score, or without any of the `publish_if` combinations, are left out.
+5. The rest are formatted and sent to the enabled outputs, best first.
+6. The daily and weekly Telegram digests rank what has been sent during that time.
 
 ## Scoring philosophy
 

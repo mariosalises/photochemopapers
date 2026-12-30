@@ -12,7 +12,7 @@ wait_time: 30
 # Default value: true
 shuffle_feeds: true
 
-# URLs matching these regular expressions will not be tweeted
+# Papers whose link matches these regular expressions are not published
 # Used e.g. for Wiley journals that republish old content with new URLs
 blacklist:
   - "pericles.pericles-prod.literatumonline.com"
@@ -30,11 +30,24 @@ keywords:
     - cancer
     - anticancer
     - cytotoxic
-    - phototoxic
+    - tumor
+    - tumour
+    - antitumor
+    - antitumour
+    - antiproliferative
+    - cytotoxicity
   photo:
+    - PDT
+    - PACT
     - photodynamic
     - photoactivated
+    - photochemotherapy
+    - phototoxic
+    - phototoxicity
+    - photocytotoxic
+    - photocytotoxicity
     - photosensitizer
+    - photosensitiser
     - ROS
     - singlet oxygen
   chemistry:
@@ -46,10 +59,80 @@ scoring:
   direct_exclusions:
     - "Author Correction"
     - "Publisher Correction"
+    - "Correction to"
+    - "Correction:"
     - "Corrigendum"
     - "Erratum"
     - "Retraction"
+  # What gets published. Finding a single word ("cancer", "platinum"...) is not enough: a paper
+  # needs min_score and all the contexts (defined below) of at least one of these combinations.
+  publish_if:
+    min_score: 2
+    any_of:
+      - [phototherapy]             # PDT, photoactivated chemotherapy...
+      - [metals, cancer]           # Ru, Ir, Os, Pt or Re + cancer
+      - [metal_complex, cancer]    # complexes of any metal + cancer
+      - [photosensitizer, cancer]
+      - [photosensitizer, metals]
+      - [photophysics, metals]     # photoactive complexes, even if no therapy is mentioned
+  # Terms: plurals are found too, and a space is the same as a hyphen. The metals of "metals" are
+  # also found by their symbol, as in Ru(II). METAL(II) means any metal with its oxidation state.
   contexts:
+    - name: phototherapy
+      terms:
+        - PDT
+        - PACT
+        - photodynamic
+        - photochemotherapy
+        - photoactivated chemotherapy
+        - phototherapy
+        - photocatalytic cancer therapy
+        - phototoxic
+        - phototoxicity
+        - photocytotoxic
+        - photocytotoxicity
+    - name: metals
+      terms:
+        - ruthenium
+        - iridium
+        - osmium
+        - platinum
+        - rhenium
+    - name: metal_complex
+      terms:
+        - METAL(II)
+        - metal complex
+        - coordination complex
+        - organometallic
+        - metallodrug
+    - name: cancer
+      terms:
+        - cancer
+        - anticancer
+        - tumor
+        - tumour
+        - antitumor
+        - antitumour
+        - antiproliferative
+        - cytotoxic
+        - cytotoxicity
+    - name: photosensitizer
+      terms:
+        - photosensitizer
+        - photosensitiser
+        - singlet oxygen
+    - name: photophysics
+      terms:
+        - photophysical
+        - photophysics
+        - photochemical
+        - photochemistry
+        - photoactivated
+        - photoactivatable
+        - photosubstitution
+        - photorelease
+        - phosphorescent
+        - excited state
     - name: therapy_context
       terms:
         - PDT
@@ -63,6 +146,10 @@ scoring:
         - cancer
         - tumor
         - tumour
+        - antitumor
+        - antitumour
+        - antiproliferative
+        - phototherapy
         - cell line
         - in vitro
         - in vivo
@@ -109,6 +196,9 @@ scoring:
         - tumour
         - cytotoxicity
         - cytotoxic
+        - antiproliferative
+        - antitumor
+        - antitumour
         - apoptosis
       label_map:
         anticancer: anticancer
@@ -180,7 +270,6 @@ scoring:
         - therapy_context
       terms:
         - surface
-        - surfaces
         - surface chemistry
         - surface modification
         - surface functionalization
@@ -194,7 +283,6 @@ scoring:
         - thin film
       label_map:
         surface: surface
-        surfaces: surfaces
         surface chemistry: surface chemistry
         surface modification: surface modification
         surface functionalization: surface functionalization

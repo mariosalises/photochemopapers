@@ -2,8 +2,8 @@ name: Daily Top Papers Digest
 
 on:
   schedule:
-    - cron: '0 18 * * *'
-    - cron: '0 19 * * *'
+    # In UTC. GitHub starts it between 3 and 6 hours late, so it arrives in the evening
+    - cron: '17 15 * * *'
   workflow_dispatch:
 
 jobs:
@@ -26,9 +26,4 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            python telegram_digest.py --cadence daily --force
-          else
-            python telegram_digest.py --cadence daily
-          fi
+        run: python telegram_digest.py --cadence daily
