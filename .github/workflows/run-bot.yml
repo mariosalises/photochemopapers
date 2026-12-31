@@ -2,7 +2,8 @@ name: Run PapersBot
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    # Twice a day, so as not to bother: about 8 and 18 h in Spain, an hour later in summer.
+    - cron: '37 6,16 * * *'
   workflow_dispatch:
 
 jobs:
@@ -43,6 +44,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add posted.dat
           if [ -f papers.json ]; then git add papers.json; fi
+          if [ -f sources.json ]; then git add sources.json; fi
 
           if git diff --cached --quiet; then
             echo "No posted.dat changes to commit"

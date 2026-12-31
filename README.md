@@ -19,6 +19,8 @@ A single keyword is not enough: a paper also needs a minimum score and one of th
 ## Features
 
 - RSS-based monitoring of journals and other scientific sources
+- ACS journals through Crossref, since their web blocks automatic readers
+- `sources.json`: last day each publisher gave something, to notice when one stops
 - Configurable keyword filtering
 - Rule-based scoring system to prioritize relevance
 - Automatic tagging

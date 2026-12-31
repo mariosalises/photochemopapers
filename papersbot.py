@@ -12,12 +12,15 @@ import time
 from datetime import datetime, timezone
 import yaml
 
+from sources.crossref_reader import CrossrefReader
 from sources.journal import journal_name
+from sources.reader import Reader
 from sources.rss_reader import RSSReader
 from filters.keyword_filter import KeywordFilter
 from filters.scoring import DEFAULT_SCORING_CONFIG, RuleBasedScorer
 from storage.archive import Archive
 from storage.deduplicator import Deduplicator
+from storage.health import SourceHealth
 from outputs.console import ConsolePublisher
 from outputs.factory import build_publishers
 
@@ -68,11 +71,12 @@ class PapersBot:
         self.scoring_config = self.config.get("scoring", DEFAULT_SCORING_CONFIG)
 
         # Initialize modules
-        self.reader = RSSReader(self.feeds)
+        self.reader = Reader(RSSReader(self.feeds), CrossrefReader(self.config.get("crossref")))
         self.filter = KeywordFilter(self.config.get("keywords", []))
         self.scorer = RuleBasedScorer(self.scoring_config)
         self.deduplicator = Deduplicator()
         self.archive = Archive()
+        self.health = SourceHealth()
 
         # Initialize publishers
         active_outputs = outputs or self.config.get("outputs", ["console"])
@@ -102,6 +106,7 @@ class PapersBot:
         n_published = 0
 
         for message in messages:
+            message["quiet"] = n_published > 0  # only the first one of each run makes the phone ring
             published = self._publish(message)
             if published and not (self.dry_run or self.test_telegram or self.test_bluesky):  # Tests leave no trace
                 self.deduplicator.mark_posted(message["entry_id"])
@@ -113,6 +118,11 @@ class PapersBot:
                 time.sleep(self.wait_time)
 
         print(f"Relevant papers: {n_seen}, Published: {n_published}")
+
+        if not (self.dry_run or self.test_telegram or self.test_bluesky):
+            stopped = self.health.update(self.reader.working)
+            if stopped:  # everything is already sent: failing makes GitHub write to the owner
+                sys.exit(f"These publishers have given nothing for a week: {', '.join(stopped)}")
 
     def get_candidate_messages(self, exclude_posted=True):
         entries = self.reader.get_entries()

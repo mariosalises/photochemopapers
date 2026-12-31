@@ -18,6 +18,14 @@ blacklist:
   - "pericles.pericles-prod.literatumonline.com"
   - "www.onlinelibrary.wiley.com"
 
+# Publishers read from Crossref instead of from their feeds (sources/crossref_reader.py).
+# prefix: how all their DOIs begin. days: how far back each run looks;
+# more than 7, since the weekly summary reads them again.
+crossref:
+  - name: ACS
+    prefix: "10.1021"
+    days: 8
+
 # Keywords for filtering papers (grouped by category)
 keywords:
   metals:

@@ -79,9 +79,9 @@ class TelegramPublisher:
         if summary:
             lines.append(f"📝 {summary}")
         lines.append(f"🔗 {link}")
-        return self.publish_text("\n".join(lines))
+        return self.publish_text("\n".join(lines), quiet=message.get("quiet", False))
 
-    def publish_text(self, text):
+    def publish_text(self, text, quiet=False):
         if not self.token or not self.chat_id:
             return None
 
@@ -90,6 +90,7 @@ class TelegramPublisher:
             "chat_id": self.chat_id,
             "text": text,
             "parse_mode": None,
+            "disable_notification": quiet,
         }
         try:
             response = requests.post(url, data=data, timeout=10)
