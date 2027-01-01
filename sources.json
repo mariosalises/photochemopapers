@@ -1,0 +1,62 @@
+{
+ "ACS": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "AIP": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "APS": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Beilstein": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Cell Press": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "ChemRxiv": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Elsevier": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Nature": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "RSC": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Science": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Science Advances": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Springer": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Thieme": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "Wiley": {
+  "last": "2027-01-01",
+  "warned": false
+ },
+ "arXiv": {
+  "last": "2027-01-01",
+  "warned": false
+ }
+}
